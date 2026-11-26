@@ -17,6 +17,7 @@ from .texto import (
 )
 
 TAMANHO_MINIMO_PT = 3.0
+COBERTURA_IMAGEM = 0.5  # fração da página coberta por imagem a partir da qual se avisa que ela não foi lida
 _BRANCO = 0.94
 
 _ROTULOS = {
@@ -152,6 +153,21 @@ def _varrer_pagina(page: pymupdf.Page, numero: int) -> list[Achado]:
                 "Sem camada de texto: esta varredura não faz OCR, então texto desenhado na imagem não foi examinado.",
             )
         )
+    # página com texto (um carimbo, um rodapé) em que a imagem ocupa a maior parte da folha:
+    # o texto foi lido, o que está desenhado na imagem não. Sem este aviso, peça digitalizada
+    # com carimbo em texto sairia como página examinada por inteiro.
+    elif imagens and not ocr:
+        coberta = sum(abs(r & ret) for r in imagens)
+        if coberta >= COBERTURA_IMAGEM * area_pagina:
+            achados.append(
+                Achado(
+                    "INFO",
+                    "conteúdo em imagem não examinado",
+                    local,
+                    "(imagem ocupa a maior parte da página)",
+                    "A maior parte da página é imagem: o texto ao redor foi lido, mas esta varredura não faz OCR e o que está desenhado na imagem não foi examinado.",
+                )
+            )
 
     # anotações e campos de formulário
     try:

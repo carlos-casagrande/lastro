@@ -19,7 +19,8 @@ O tipo é decidido pelo conteúdo do arquivo (assinatura `%PDF`, ZIP com `word/d
 - metadados (título, assunto, palavras-chave, autor, XMP etc.);
 - JavaScript, ação `/Launch` e arquivos embutidos;
 - caracteres de largura zero e caracteres TAG Unicode (U+E0000 a U+E007F). Nos TAG, o texto escondido é decodificado e mostrado;
-- página só com imagem, avisada como "sem camada de texto".
+- página só com imagem, avisada como "sem camada de texto";
+- página com algum texto (carimbo, rodapé) em que a imagem cobre metade da folha ou mais, avisada como "conteúdo em imagem não examinado".
 
 **DOCX** (`zipfile` + `xml.etree`): texto oculto (`w:vanish`), cor branca, tamanho abaixo de 3 pt (inclusive por estilo), comentários, metadados (`docProps`), macros (`vbaProject.bin`), objetos embutidos, cabeçalhos, rodapés e notas.
 
