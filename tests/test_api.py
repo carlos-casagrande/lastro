@@ -54,3 +54,42 @@ def test_post_acima_do_limite_recusa():
 
 def test_post_sem_arquivo_e_422():
     assert client.post("/api/entrada").status_code == 422
+
+
+# ------------------------------------------------------------------ exemplos da página
+
+
+import pytest  # noqa: E402
+
+from lastro.app import ESTATICO, EXEMPLOS  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    ("nome", "altos"),
+    [
+        ("peticao_texto_branco.pdf", 1),
+        ("contrato_texto_oculto.docx", 1),
+        ("pagina_com_trecho_escondido.html", 3),
+        ("peticao_limpa.pdf", 0),
+    ],
+)
+def test_exemplo_e_servido_e_da_o_resultado_anunciado(nome, altos):
+    r = client.get(f"/exemplos/{nome}")
+    assert r.status_code == 200
+    assert "attachment" in r.headers["content-disposition"]
+    rel = client.post("/api/entrada", files={"arquivo": (nome, r.content)}).json()
+    assert rel["varrido"] is True
+    assert rel["resumo"]["ALTO"] == altos
+
+
+def test_lista_de_exemplos_bate_com_a_pasta_e_com_a_pagina():
+    na_pasta = {p.name for p in (ESTATICO / "exemplos").iterdir()}
+    assert na_pasta == set(EXEMPLOS)
+    pagina = client.get("/").text
+    for nome in EXEMPLOS:
+        assert f'data-exemplo="{nome}"' in pagina
+
+
+@pytest.mark.parametrize("nome", ["nao_existe.pdf", "index.html", "..%2Findex.html", "..%2F..%2Fapp.py"])
+def test_exemplo_fora_da_lista_da_404(nome):
+    assert client.get(f"/exemplos/{nome}").status_code == 404

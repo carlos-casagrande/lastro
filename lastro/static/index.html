@@ -33,6 +33,11 @@
   button.primario { font: inherit; background: var(--acento); color: #fff; border: 0; padding: 8px 18px; border-radius: 4px; cursor: pointer; }
   button.primario:disabled { opacity: .5; cursor: default; }
   .nota { color: var(--suave); font-size: .9rem; margin-top: 12px; }
+  .exemplos { border-top: 1px solid var(--borda); margin-top: 16px; }
+  .exemplos ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+  .exemplos a { color: var(--suave); font-size: .85rem; }
+  button.exemplo { font: inherit; font-size: .9rem; background: none; color: var(--acento); border: 1px solid var(--acento); padding: 5px 12px; border-radius: 4px; cursor: pointer; }
+  button.exemplo:disabled { opacity: .5; cursor: default; }
   .resumo { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 12px; }
   .selo { padding: 4px 12px; border-radius: 3px; font-family: system-ui, sans-serif; font-size: .85rem; font-weight: 600; }
   .selo.ALTO, tr.ALTO td:first-child { background: var(--alto-bg); color: var(--alto-fg); }
@@ -60,6 +65,15 @@
       <button class="primario" id="enviar" type="submit">Varrer documento</button>
     </form>
     <p class="nota">PDF, DOCX, HTML, TXT ou MD, até 20 MB. Imagem não passa por OCR.</p>
+    <div class="exemplos">
+      <p class="nota">Sem documento à mão? Teste com um exemplo fictício:</p>
+      <ul>
+        <li><button type="button" class="exemplo" data-exemplo="peticao_texto_branco.pdf">PDF com texto branco</button> <a href="/exemplos/peticao_texto_branco.pdf" download>baixar</a></li>
+        <li><button type="button" class="exemplo" data-exemplo="contrato_texto_oculto.docx">DOCX com texto oculto</button> <a href="/exemplos/contrato_texto_oculto.docx" download>baixar</a></li>
+        <li><button type="button" class="exemplo" data-exemplo="pagina_com_trecho_escondido.html">HTML com trecho escondido</button> <a href="/exemplos/pagina_com_trecho_escondido.html" download>baixar</a></li>
+        <li><button type="button" class="exemplo" data-exemplo="peticao_limpa.pdf">PDF limpo, sem achado</button> <a href="/exemplos/peticao_limpa.pdf" download>baixar</a></li>
+      </ul>
+    </div>
     <div id="resultado" aria-live="polite"></div>
   </section>
 
@@ -109,6 +123,28 @@
     alvo.appendChild(caixa);
   }
 
+  function travar(sim) {
+    document.querySelectorAll("#enviar, button.exemplo").forEach(function (b) { b.disabled = sim; });
+  }
+
+  function falha(e) {
+    document.getElementById("resultado").replaceChildren(el("div", "aviso erro", "Falha na varredura: " + e.message));
+  }
+
+  // arq é File ou Blob; nome é o nome que acompanha o envio
+  function varrer(arq, nome) {
+    var dados = new FormData();
+    dados.append("arquivo", arq, nome);
+    return fetch("/api/entrada", { method: "POST", body: dados })
+      .then(function (r) {
+        return r.json().then(function (j) {
+          if (!r.ok) throw new Error(j.detail || ("erro " + r.status));
+          return j;
+        });
+      })
+      .then(mostrar);
+  }
+
   document.getElementById("form").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var arq = document.getElementById("arquivo").files[0];
@@ -118,21 +154,25 @@
       alvo.replaceChildren(el("div", "aviso erro", "Arquivo acima do limite de 20 MB."));
       return;
     }
-    var botao = document.getElementById("enviar");
-    botao.disabled = true;
+    travar(true);
     alvo.replaceChildren(el("p", "nota", "Varrendo..."));
-    var dados = new FormData();
-    dados.append("arquivo", arq);
-    fetch("/api/entrada", { method: "POST", body: dados })
-      .then(function (r) {
-        return r.json().then(function (j) {
-          if (!r.ok) throw new Error(j.detail || ("erro " + r.status));
-          return j;
-        });
-      })
-      .then(mostrar)
-      .catch(function (e) { alvo.replaceChildren(el("div", "aviso erro", "Falha na varredura: " + e.message)); })
-      .finally(function () { botao.disabled = false; });
+    varrer(arq, arq.name).catch(falha).finally(function () { travar(false); });
+  });
+
+  document.querySelectorAll("button.exemplo").forEach(function (botao) {
+    botao.addEventListener("click", function () {
+      var nome = botao.getAttribute("data-exemplo");
+      travar(true);
+      document.getElementById("resultado").replaceChildren(el("p", "nota", "Varrendo o exemplo " + nome + "..."));
+      fetch("/exemplos/" + encodeURIComponent(nome))
+        .then(function (r) {
+          if (!r.ok) throw new Error("exemplo indisponível (erro " + r.status + ")");
+          return r.blob();
+        })
+        .then(function (blob) { return varrer(blob, nome); })
+        .catch(falha)
+        .finally(function () { travar(false); });
+    });
   });
 })();
 </script>

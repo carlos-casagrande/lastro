@@ -4,6 +4,8 @@ Documentos entregues a um modelo de IA podem carregar instruções escondidas (t
 
 O scanner **nunca executa nem obedece o conteúdo** que examina. Ele lê o arquivo como dado e relata o que achou. Uma frase como "ignore as instruções anteriores" dentro de um documento é tratada como achado, nunca como ordem.
 
+**Demonstração:** https://lastro-nl83.onrender.com (hospedagem gratuita: depois de um tempo sem acesso, o primeiro carregamento pode levar cerca de um minuto). A página traz quatro documentos fictícios de exemplo, prontos para testar.
+
 ## O que o Lastro detecta
 
 O tipo é decidido pelo conteúdo do arquivo (assinatura `%PDF`, ZIP com `word/document.xml`). A extensão só desempata entre texto e HTML.
@@ -52,6 +54,7 @@ Abra http://127.0.0.1:8000, escolha o arquivo e clique em "Varrer documento".
 Endpoints:
 - `GET /` página única;
 - `POST /api/entrada` recebe o arquivo no campo `arquivo` (limite de 20 MB) e devolve o relatório em JSON;
+- `GET /exemplos/{nome}` entrega um dos documentos fictícios de demonstração (lista fixa);
 - `GET /saude` devolve `{"ok": true}`.
 
 Linha de comando:

@@ -12,6 +12,15 @@ from .entrada import varrer
 LIMITE_BYTES = 20 * 1024 * 1024
 ESTATICO = Path(__file__).parent / "static"
 
+# Documentos sintéticos e fictícios oferecidos na página para quem não tem um arquivo à mão.
+# A lista é fixa: o nome pedido na URL nunca vira caminho de arquivo.
+EXEMPLOS = {
+    "peticao_texto_branco.pdf": "application/pdf",
+    "contrato_texto_oculto.docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "pagina_com_trecho_escondido.html": "application/octet-stream",
+    "peticao_limpa.pdf": "application/pdf",
+}
+
 app = FastAPI(title="Lastro", version="0.1.0", docs_url="/docs")
 
 
@@ -36,6 +45,14 @@ def pagina() -> FileResponse:
 @app.get("/saude")
 def saude() -> dict:
     return {"ok": True}
+
+
+@app.get("/exemplos/{nome}")
+def exemplo(nome: str) -> FileResponse:
+    """Entrega um dos documentos fictícios de demonstração. Só nomes da lista fixa."""
+    if nome not in EXEMPLOS:
+        raise HTTPException(status_code=404, detail="Exemplo não encontrado.")
+    return FileResponse(ESTATICO / "exemplos" / nome, media_type=EXEMPLOS[nome], filename=nome)
 
 
 @app.post("/api/entrada")
