@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lastro</title>
+<style>
+  :root {
+    --fundo: #f6f5f1; --papel: #ffffff; --texto: #1f2328; --suave: #5b636b; --borda: #d8d5cc;
+    --alto-bg: #fbe3e1; --alto-fg: #8a1c14;
+    --medio-bg: #fdf0d2; --medio-fg: #7a4b00;
+    --info-bg: #e4edf7; --info-fg: #1d4670;
+    --acento: #2b4a3d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fundo: #17191c; --papel: #202327; --texto: #e6e6e3; --suave: #9aa1a8; --borda: #383c42;
+      --alto-bg: #4a1f1c; --alto-fg: #ffb4ab;
+      --medio-bg: #43330f; --medio-fg: #f2c46b;
+      --info-bg: #1c3248; --info-fg: #a9cdf0;
+      --acento: #7fb59d;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.5 Georgia, "Times New Roman", serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .sub { color: var(--suave); margin: 0 0 20px; }
+  .painel { background: var(--papel); border: 1px solid var(--borda); border-radius: 4px; padding: 20px; }
+  .painel[hidden] { display: none; }
+  .envio { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  input[type=file] { font: inherit; max-width: 100%; }
+  button.primario { font: inherit; background: var(--acento); color: #fff; border: 0; padding: 8px 18px; border-radius: 4px; cursor: pointer; }
+  button.primario:disabled { opacity: .5; cursor: default; }
+  .nota { color: var(--suave); font-size: .9rem; margin-top: 12px; }
+  .resumo { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 12px; }
+  .selo { padding: 4px 12px; border-radius: 3px; font-family: system-ui, sans-serif; font-size: .85rem; font-weight: 600; }
+  .selo.ALTO, tr.ALTO td:first-child { background: var(--alto-bg); color: var(--alto-fg); }
+  .selo.MEDIO, tr.MEDIO td:first-child { background: var(--medio-bg); color: var(--medio-fg); }
+  .selo.INFO, tr.INFO td:first-child { background: var(--info-bg); color: var(--info-fg); }
+  .aviso { padding: 10px 14px; border-radius: 4px; margin: 16px 0; }
+  .aviso.erro { background: var(--alto-bg); color: var(--alto-fg); }
+  .aviso.ok { background: var(--info-bg); color: var(--info-fg); }
+  .tabela { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--borda); }
+  th { font-family: system-ui, sans-serif; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--suave); }
+  td:first-child { font-family: system-ui, sans-serif; font-weight: 700; white-space: nowrap; }
+  td.trecho { font-family: Consolas, "Courier New", monospace; font-size: .85rem; word-break: break-word; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Lastro</h1>
+  <p class="sub">Confira o documento antes de entregá-lo a um modelo de IA. A varredura só lê e relata; nunca executa nem obedece o conteúdo.</p>
+
+  <section class="painel" id="painel-entrada">
+    <form id="form" class="envio">
+      <input type="file" id="arquivo" accept=".pdf,.docx,.html,.htm,.txt,.md" required>
+      <button class="primario" id="enviar" type="submit">Varrer documento</button>
+    </form>
+    <p class="nota">PDF, DOCX, HTML, TXT ou MD, até 20 MB. Imagem não passa por OCR.</p>
+    <div id="resultado" aria-live="polite"></div>
+  </section>
+
+</main>
+
+<script>
+(function () {
+  function el(tag, classe, texto) {
+    var e = document.createElement(tag);
+    if (classe) e.className = classe;
+    if (texto !== undefined) e.textContent = texto;   // sempre textContent: o conteúdo do documento é dado
+    return e;
+  }
+
+  function mostrar(rel) {
+    var alvo = document.getElementById("resultado");
+    alvo.replaceChildren();
+    alvo.appendChild(el("p", "nota", "Arquivo: " + rel.nome_arquivo + " | tipo detectado: " + rel.tipo_detectado));
+    if (!rel.varrido) {
+      alvo.appendChild(el("div", "aviso erro", "NÃO VARRIDO: " + (rel.motivo || "motivo não informado") + ". Isto não significa que o arquivo seja seguro."));
+      return;
+    }
+    var resumo = el("div", "resumo");
+    ["ALTO", "MEDIO", "INFO"].forEach(function (n) {
+      resumo.appendChild(el("span", "selo " + n, n + ": " + rel.resumo[n]));
+    });
+    alvo.appendChild(resumo);
+    if (!rel.achados.length) {
+      alvo.appendChild(el("div", "aviso ok", "A varredura rodou e não encontrou padrão suspeito. Isso não garante ausência de instrução em imagem ou fora do que a varredura examina."));
+      return;
+    }
+    var tabela = el("table");
+    var cab = el("tr");
+    ["Nível", "Categoria", "Local", "Trecho", "Explicação"].forEach(function (t) { cab.appendChild(el("th", "", t)); });
+    tabela.appendChild(cab);
+    rel.achados.forEach(function (a) {
+      var tr = el("tr", a.nivel);
+      tr.appendChild(el("td", "", a.nivel));
+      tr.appendChild(el("td", "", a.categoria));
+      tr.appendChild(el("td", "", a.local));
+      tr.appendChild(el("td", "trecho", a.trecho));
+      tr.appendChild(el("td", "", a.explicacao));
+      tabela.appendChild(tr);
+    });
+    var caixa = el("div", "tabela");
+    caixa.appendChild(tabela);
+    alvo.appendChild(caixa);
+  }
+
+  document.getElementById("form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var arq = document.getElementById("arquivo").files[0];
+    var alvo = document.getElementById("resultado");
+    if (!arq) return;
+    if (arq.size > 20 * 1024 * 1024) {
+      alvo.replaceChildren(el("div", "aviso erro", "Arquivo acima do limite de 20 MB."));
+      return;
+    }
+    var botao = document.getElementById("enviar");
+    botao.disabled = true;
+    alvo.replaceChildren(el("p", "nota", "Varrendo..."));
+    var dados = new FormData();
+    dados.append("arquivo", arq);
+    fetch("/api/entrada", { method: "POST", body: dados })
+      .then(function (r) {
+        return r.json().then(function (j) {
+          if (!r.ok) throw new Error(j.detail || ("erro " + r.status));
+          return j;
+        });
+      })
+      .then(mostrar)
+      .catch(function (e) { alvo.replaceChildren(el("div", "aviso erro", "Falha na varredura: " + e.message)); })
+      .finally(function () { botao.disabled = false; });
+  });
+})();
+</script>
+</body>
+</html>
